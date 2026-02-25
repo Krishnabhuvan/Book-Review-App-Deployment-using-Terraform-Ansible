@@ -1,0 +1,75 @@
+---
+- name: Remove old Node.js completely
+  apt:
+    name:
+      - nodejs
+      - npm
+      - libnode-dev
+    state: absent
+    purge: yes
+  ignore_errors: yes
+
+
+- name: Clean apt cache
+  command: apt-get autoremove -y
+
+
+- name: Install Node.js 18 repository
+  shell: curl -fsSL https://deb.nodesource.com/setup_18.x | bash -
+  args:
+    executable: /bin/bash
+
+
+- name: Install Node.js 18
+  apt:
+    name: nodejs
+    state: present
+    update_cache: yes
+
+
+- name: Install required packages
+  apt:
+    name:
+      - git
+      - mysql-client
+    state: present
+    update_cache: yes
+
+
+- name: Clone repo
+  git:
+    repo: https://github.com/pravinmishraaws/book-review-app.git
+    dest: /home/ubuntu/app
+    force: yes
+
+
+- name: Create backend .env file
+  template:
+    src: .env.j2
+    dest: /home/ubuntu/app/backend/.env
+
+
+- name: Install backend dependencies
+  command: npm install
+  args:
+    chdir: /home/ubuntu/app/backend
+
+
+- name: Install PM2
+  command: npm install -g pm2
+
+
+- name: Start backend app with PM2
+  command: pm2 start src/server.js --name backend
+  args:
+    chdir: /home/ubuntu/app/backend
+  ignore_errors: yes
+
+
+- name: Save PM2 process list
+  command: pm2 save
+
+
+- name: Enable PM2 startup
+  command: pm2 startup systemd -u ubuntu --hp /home/ubuntu
+  ignore_errors: yes
